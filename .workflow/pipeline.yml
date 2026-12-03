@@ -1,4 +1,4 @@
-# Gitee Go 流水线配置 - 树莓派2B (ARMv7) 交叉编译
+version: 1.0
 name: build-codex-armv7
 displayName: Codex ARMv7 交叉编译
 
@@ -9,46 +9,41 @@ triggers:
 
 stages:
   - stage:
-      name: build-stage
-      displayName: 交叉编译 Codex
-      steps:
-        - step: build@1
-          name: build-codex
-          displayName: 编译 Codex (ARMv7)
-          # 使用内置 Rust 环境的镜像，避免手动安装工具链
-          image: rust:latest 
-          # 关键：设置所有必要的交叉编译环境变量
-          env:
-            # 告诉 Cargo 使用 ARM 链接器
-            CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: "arm-linux-gnueabihf-gcc"
-            # 告诉底层的 cc-rs 使用 ARM 的 C 和 C++ 编译器
-            CC_armv7_unknown_linux_gnueabihf: "arm-linux-gnueabihf-gcc"
-            CXX_armv7_unknown_linux_gnueabihf: "arm-linux-gnueabihf-g++"
-            # 解决可能出现的 ARMv7 LLVM 栈保护问题 (Illegal Instruction)
-            CFLAGS_armv7_unknown_linux_gnueabihf: "--target=armv7-unknown-linux-gnueabihf -march=armv7-a -mfloat-abi=hard -mfpu=vfpv3-d16 -mno-unaligned-access"
-          commands:
-            - echo "====== 1. 安装交叉编译工具链 ======"
-            - apt-get update
-            - apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libssl-dev pkg-config
-            
-            - echo "====== 2. 添加 Rust ARMv7 目标 ======"
-            - rustup target add armv7-unknown-linux-gnueabihf
-            
-            - echo "====== 3. 配置 Cargo (可选，双保险) ======"
-            # 除了环境变量，也在 Cargo 配置中明确链接器，确保万无一失
-            - mkdir -p .cargo
-            - echo '[target.armv7-unknown-linux-gnueabihf]' > .cargo/config.toml
-            - echo 'linker = "arm-linux-gnueabihf-gcc"' >> .cargo/config.toml
-            
-            - echo "====== 4. 优化编译参数 (防止云端内存溢出) ======"
-            - cd codex-rs
-            - sed -i 's/lto = "thin"/lto = false/' Cargo.toml || true
-            - sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
-            
-            - echo "====== 5. 开始交叉编译 ======"
-            - cargo build --release -p codex-cli -j 4 --target armv7-unknown-linux-gnueabihf
+    name: build-stage
+    displayName: 交叉编译 Codex
+    steps:
+      - step: build@nodejs
+        name: build-codex
+        displayName: 编译 Codex (ARMv7)
+        nodeVersion: '20'
+        env:
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: "arm-linux-gnueabihf-gcc"
+          CC_armv7_unknown_linux_gnueabihf: "arm-linux-gnueabihf-gcc"
+          CXX_armv7_unknown_linux_gnueabihf: "arm-linux-gnueabihf-g++"
+          CFLAGS_armv7_unknown_linux_gnueabihf: "--target=armv7-unknown-linux-gnueabihf -march=armv7-a -mfloat-abi=hard -mfpu=vfpv3-d16 -mno-unaligned-access"
+        commands:
+          - echo "====== 1. 安装 Rust 与交叉编译工具链 ======"
+          - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          - source $HOME/.cargo/env
+          - apt-get update
+          - apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libssl-dev pkg-config
           
-          artifacts:
-            - name: codex-armv7-binary
-              path:
-                - codex-rs/target/armv7-unknown-linux-gnueabihf/release/codex
+          - echo "====== 2. 添加 Rust ARMv7 目标 ======"
+          - rustup target add armv7-unknown-linux-gnueabihf
+          
+          - echo "====== 3. 配置 Cargo 链接器 ======"
+          - mkdir -p .cargo
+          - echo '[target.armv7-unknown-linux-gnueabihf]' > .cargo/config.toml
+          - echo 'linker = "arm-linux-gnueabihf-gcc"' >> .cargo/config.toml
+          
+          - echo "====== 4. 优化编译参数 ======"
+          - cd codex-rs
+          - sed -i 's/lto = "thin"/lto = false/' Cargo.toml || true
+          - sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
+          
+          - echo "====== 5. 开始交叉编译 ======"
+          - cargo build --release -p codex-cli -j 4 --target armv7-unknown-linux-gnueabihf
+        artifacts:
+          - name: codex-armv7-binary
+            path:
+              - codex-rs/target/armv7-unknown-linux-gnueabihf/release/codex
