@@ -49,17 +49,29 @@ stages:
           - echo "====== 5. 添加 Rust ARMv7 目标 ======"
           - rustup target add armv7-unknown-linux-gnueabihf
           
-          - echo "====== 6. 配置项目级 Cargo 链接器 ======"
+          - echo "====== 6. 核心修复：用 patch 重写 GitHub 依赖 ======"
+          - cd codex-rs
+          - |
+            cat >> Cargo.toml << 'PATCH'
+            [patch."https://github.com/openai-oss-forks/rusty_v8"]
+            rusty_v8 = { git = "https://gh-proxy.com/https://github.com/openai-oss-forks/rusty_v8.git" }
+            [patch."https://github.com/microsoft/mxc"]
+            mxc-sdk = { git = "https://gh-proxy.com/https://github.com/microsoft/mxc.git" }
+            [patch."https://github.com/modelcontextprotocol/rust-sdk"]
+            rmcp = { git = "https://gh-proxy.com/https://github.com/modelcontextprotocol/rust-sdk.git" }
+            PATCH
+          - echo "✅ patch 已追加，依赖地址已重写"
+          
+          - echo "====== 7. 配置项目级 Cargo 链接器 ======"
           - mkdir -p .cargo
           - echo '[target.armv7-unknown-linux-gnueabihf]' > .cargo/config.toml
           - echo 'linker = "arm-linux-gnueabihf-gcc"' >> .cargo/config.toml
           
-          - echo "====== 7. 优化编译参数 ======"
-          - cd codex-rs
+          - echo "====== 8. 优化编译参数 ======"
           - sed -i 's/lto = "thin"/lto = false/' Cargo.toml || true
           - sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
           
-          - echo "====== 8. 开始交叉编译 ======"
+          - echo "====== 9. 开始交叉编译 ======"
           - cargo build --release -p codex-cli -j 2 --target armv7-unknown-linux-gnueabihf
         artifacts:
           - name: codex-armv7-binary
