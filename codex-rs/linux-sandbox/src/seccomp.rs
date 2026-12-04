@@ -187,15 +187,17 @@ fn install_network_seccomp_filter_on_current_thread(
     mode: NetworkSeccompMode,
     managed_network: Option<&ManagedNetworkSandboxContext>,
 ) -> std::result::Result<(), SandboxErr> {
-    fn deny_syscall(rules: &mut BTreeMap<i64, Vec<SeccompRule>>, nr: i64) {
+    fn deny_syscall(rules: &mut BTreeMap<i64, Vec<SeccompRule>>, nr: impl Into<i64>) {
+        let nr: i64 = nr.into();
         add_syscall_rules(rules, nr, vec![]); // empty rule vec = unconditional match
     }
 
     fn add_syscall_rules(
         rules: &mut BTreeMap<i64, Vec<SeccompRule>>,
-        nr: i64,
+        nr: impl Into<i64>,
         syscall_rules: Vec<SeccompRule>,
     ) {
+        let nr: i64 = nr.into();
         #[cfg(target_arch = "x86_64")]
         {
             const X32_SYSCALL_BIT: i64 = 0x4000_0000;
