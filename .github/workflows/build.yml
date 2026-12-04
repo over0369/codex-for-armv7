@@ -23,44 +23,61 @@ jobs:
         with:
           tool: cross
 
-      - name: Cache cargo build
-        uses: Swatinem/rust-cache@v2
+      # Restore the build cache (if any). Even a partial cache from a previous
+      # failed/OOM'd run lets cargo skip every crate that already finished.
+      - name: Restore cargo cache
+        uses: actions/cache/restore@v5
+        id: cache-restore
         with:
-          workspaces: codex-rs
-          cache-targets: true
-          key: armv7-cross
+          key: armv7-cross-${{ hashFiles('codex-rs/Cargo.lock') }}
+          restore-keys: |
+            armv7-cross-
+          path: |
+            codex-rs/target
+            ~/.cargo/registry
+            ~/.cargo/git
 
       - name: Build CLI and TUI
         run: |
           cd codex-rs
+          # Minimize memory: no LTO, single codegen unit (lowest peak RSS).
           sed -i 's/lto = "thin"/lto = false/' Cargo.toml || true
-          sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
+          sed -i 's/codegen-units = 4/codegen-units = 1/' Cargo.toml || true
+          sed -i 's/codegen-units = 16/codegen-units = 1/' Cargo.toml || true
 
           TARGET=armv7-unknown-linux-gnueabihf
           PKGS="-p codex-cli -p codex-tui"
 
-          # Adaptive parallelism: start full speed, degrade on OOM (exit 137=SIGKILL,
-          # 134=SIGABRT). cargo reuses target/ across attempts, so retries only
-          # recompile what did not finish.
-          for J in 4 2 1; do
-            echo "::notice::Building with -j $J"
+          # Single-threaded build: -j 1 keeps peak memory lowest so the big
+          # codex-core/cli/tui crates do not OOM the runner. cargo reuses the
+          # restored cache, so a retry after a crash resumes from where it died.
+          for attempt in 1 2; do
+            echo "::notice::Build attempt $attempt with -j 1"
             set +e
-            cross build --release --target "$TARGET" $PKGS -j "$J"
+            cross build --release --target "$TARGET" $PKGS -j 1
             rc=$?
             set -e
             if [ "$rc" -eq 0 ]; then
-              echo "::notice::Build succeeded with -j $J"
+              echo "::notice::Build succeeded"
               exit 0
             fi
-            if [ "$rc" -eq 137 ] || [ "$rc" -eq 134 ]; then
-              echo "::warning::Build OOM'd (exit $rc) with -j $J, retrying with lower parallelism"
-              continue
-            fi
-            echo "::error::Build failed with exit $rc (not OOM), aborting"
-            exit "$rc"
+            echo "::warning::Build attempt $attempt failed with exit $rc"
+            sleep 5
           done
-          echo "::error::Build OOM'd even with -j 1"
-          exit 1
+          echo "::error::Build failed (exit $rc)"
+          exit "$rc"
+
+      # Save the cache even when the build step above fails or is killed, so a
+      # re-run resumes from the same point instead of starting over.
+      - name: Save cargo cache
+        uses: actions/cache/save@v5
+        if: always() && steps.cache-restore.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.cache-restore.outputs.cache-primary-key }}
+          path: |
+            codex-rs/target
+            ~/.cargo/registry
+            ~/.cargo/git
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v4
