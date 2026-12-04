@@ -3,7 +3,7 @@ name: Build Codex ARMv7
 on:
   push:
     branches: [ "main" ]
-  workflow_dispatch: # 允许手动触发
+  workflow_dispatch: # 允许手动点击触发
 
 jobs:
   build-armv7:
@@ -19,14 +19,13 @@ jobs:
           target: armv7-unknown-linux-gnueabihf
           force-use-cross: true
           working-directory: codex-rs
-          # 关键修改：同时指定 codex-cli 和 codex-tui 两个包
+          # 同时编译 codex-cli 和 codex-tui
           args: "--release --target armv7-unknown-linux-gnueabihf -p codex-cli -p codex-tui --strip"
 
-      - name: Upload Binary
+      - name: Upload Binaries
         uses: actions/upload-artifact@v4
         with:
           name: codex-armv7-binaries
-          # 关键修改：把两个可执行文件所在的目录或具体路径都传上去
           path: |
             codex-rs/target/armv7-unknown-linux-gnueabihf/release/codex
             codex-rs/target/armv7-unknown-linux-gnueabihf/release/codex-tui
