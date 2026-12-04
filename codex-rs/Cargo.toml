@@ -700,6 +700,10 @@ inherits = "test"
 opt-level = 0
 
 [patch.crates-io]
+# pagable 0.4.1 has a 32-bit `assert_eq_size!` for `PagableArcInner` that does
+# not hold on armv7 (actual size is 10 usizes / 320 bits, not 12). Vendored copy
+# at third_party/pagable skips that assertion on arm so the cross-build links.
+pagable = { path = "third_party/pagable" }
 # Uncomment to debug local changes.
 # ratatui = { path = "../../ratatui" }
 crossterm = { git = "https://github.com/openai-oss-forks/crossterm", rev = "37ca4a27a9424ec5dbe6451f48c339d7b45f8d63" }

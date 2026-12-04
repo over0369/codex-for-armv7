@@ -23,6 +23,13 @@ jobs:
         with:
           tool: cross
 
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: codex-rs
+          cache-targets: true
+          key: armv7-cross
+
       - name: Build CLI and TUI
         run: |
           cd codex-rs
