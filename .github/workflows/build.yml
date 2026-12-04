@@ -1,0 +1,32 @@
+name: Build Codex ARMv7
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch: # 允许手动触发
+
+jobs:
+  build-armv7:
+    name: Build for ARMv7
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build with cross
+        uses: houseabsolute/actions-rust-cross@v1
+        with:
+          target: armv7-unknown-linux-gnueabihf
+          force-use-cross: true
+          working-directory: codex-rs
+          # 关键修改：同时指定 codex-cli 和 codex-tui 两个包
+          args: "--release --target armv7-unknown-linux-gnueabihf -p codex-cli -p codex-tui --strip"
+
+      - name: Upload Binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-armv7-binaries
+          # 关键修改：把两个可执行文件所在的目录或具体路径都传上去
+          path: |
+            codex-rs/target/armv7-unknown-linux-gnueabihf/release/codex
+            codex-rs/target/armv7-unknown-linux-gnueabihf/release/codex-tui
