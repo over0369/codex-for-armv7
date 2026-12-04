@@ -36,7 +36,31 @@ jobs:
           sed -i 's/lto = "thin"/lto = false/' Cargo.toml || true
           sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
 
-          cross build --release --target armv7-unknown-linux-gnueabihf -p codex-cli -p codex-tui
+          TARGET=armv7-unknown-linux-gnueabihf
+          PKGS="-p codex-cli -p codex-tui"
+
+          # Adaptive parallelism: start full speed, degrade on OOM (exit 137=SIGKILL,
+          # 134=SIGABRT). cargo reuses target/ across attempts, so retries only
+          # recompile what did not finish.
+          for J in 4 2 1; do
+            echo "::notice::Building with -j $J"
+            set +e
+            cross build --release --target "$TARGET" $PKGS -j "$J"
+            rc=$?
+            set -e
+            if [ "$rc" -eq 0 ]; then
+              echo "::notice::Build succeeded with -j $J"
+              exit 0
+            fi
+            if [ "$rc" -eq 137 ] || [ "$rc" -eq 134 ]; then
+              echo "::warning::Build OOM'd (exit $rc) with -j $J, retrying with lower parallelism"
+              continue
+            fi
+            echo "::error::Build failed with exit $rc (not OOM), aborting"
+            exit "$rc"
+          done
+          echo "::error::Build OOM'd even with -j 1"
+          exit 1
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v4
