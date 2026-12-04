@@ -8,7 +8,7 @@ on:
 jobs:
   build-armv7:
     name: Build for ARMv7
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -18,36 +18,18 @@ jobs:
         with:
           targets: armv7-unknown-linux-gnueabihf
 
-      - name: Install ARMv7 System Dependencies
-        run: |
-          sudo dpkg --add-architecture armhf
-          sudo apt-get update
-          sudo apt-get install -y \
-            gcc-arm-linux-gnueabihf \
-            g++-arm-linux-gnueabihf \
-            pkg-config \
-            libssl-dev:armhf \
-            libsqlite3-dev:armhf
-
-      - name: Configure Cargo Linker
-        run: |
-          mkdir -p .cargo
-          cat > .cargo/config.toml << 'EOF'
-          [target.armv7-unknown-linux-gnueabihf]
-          linker = "arm-linux-gnueabihf-gcc"
-          EOF
+      - name: Install cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
 
       - name: Build CLI and TUI
         run: |
           cd codex-rs
           sed -i 's/lto = "thin"/lto = false/' Cargo.toml || true
           sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
-          
-          export CC_armv7_unknown_linux_gnueabihf="arm-linux-gnueabihf-gcc"
-          export CXX_armv7_unknown_linux_gnueabihf="arm-linux-gnueabihf-g++"
-          export PKG_CONFIG_ALLOW_CROSS=1
-          
-          cargo build --release --target armv7-unknown-linux-gnueabihf -p codex-cli -p codex-tui -j 2
+
+          cross build --release --target armv7-unknown-linux-gnueabihf -p codex-cli -p codex-tui
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v4
