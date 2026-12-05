@@ -634,6 +634,16 @@ fn build_model_visible_specs(
     let mut specs = Vec::new();
     for tool in registry.entries() {
         let exposure = tool.exposure;
+        let tname = tool.runtime.tool_name();
+        // [mcp-image-fix] 诊断：模型可见性最终过滤。记录目标 MCP 工具为何没进模型上下文。
+        if tname.name.contains("generate_image") || tname.name.contains("edit_image") {
+            tracing::warn!(
+                tool = %tname,
+                exposure = ?exposure,
+                directly_visible = is_directly_visible(turn_context, model_info, tool),
+                "[mcp-image-fix] model-visible filter"
+            );
+        }
         if !is_directly_visible(turn_context, model_info, tool) {
             continue;
         }

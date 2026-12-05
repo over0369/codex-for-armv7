@@ -23,9 +23,6 @@ stages:
           CXX_armv7_unknown_linux_gnueabihf: "arm-linux-gnueabihf-g++"
           CFLAGS_armv7_unknown_linux_gnueabihf: "--target=armv7-unknown-linux-gnueabihf -march=armv7-a -mfloat-abi=hard -mfpu=vfpv3-d16 -mno-unaligned-access"
         commands:
-          - echo "====== 1. 配置 APT 清华镜像 ======"
-          - sed -i 's@archive.ubuntu.com@mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list || true
-          - sed -i 's@security.ubuntu.com@mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list || true
           
           - echo "====== 2. 安装交叉编译工具链 ======"
           - apt-get update
@@ -72,7 +69,7 @@ stages:
           - sed -i 's/codegen-units = 1/codegen-units = 16/' Cargo.toml || true
           
           - echo "====== 9. 开始交叉编译 ======"
-          - cargo build --release -p codex-cli -j 2 --target armv7-unknown-linux-gnueabihf
+          - cargo build --release -j 3 --target armv7-unknown-linux-gnueabihf
         artifacts:
           - name: codex-armv7-binary
             path:

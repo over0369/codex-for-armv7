@@ -232,7 +232,13 @@ pub struct McpConfig {
 }
 
 /// Default amount of time a tool catalog capture waits for optional MCP servers.
-pub const DEFAULT_OPTIONAL_MCP_STARTUP_GRACE: Duration = Duration::from_secs(1);
+///
+/// Upstream hardcoded 1s, which a cold-start streamable-HTTP or stdio MCP server
+/// on a slow host (e.g. armv7) routinely loses, causing its tools to be silently
+/// dropped from the model's tool set. Raised to 30s so headless `codex exec`
+/// one-shot turns reliably see configured MCP tools on first cold start.
+/// Can still be overridden per-run via `mcp_optional_startup_grace_ms`.
+pub const DEFAULT_OPTIONAL_MCP_STARTUP_GRACE: Duration = Duration::from_secs(30);
 
 impl McpConfig {
     /// Resolves enabled runtime servers against the exact attachment permissions being published.

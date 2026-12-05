@@ -157,6 +157,13 @@ fn append_mcp_tools(
     } else {
         ToolExposure::Direct
     };
+    // [mcp-image-fix] 诊断：MCP 工具注入链路。默认 WARN 级可见，便于排查"工具拉到了但模型看不到"。
+    tracing::warn!(
+        all_mcp_tools = all_mcp_tools.len(),
+        search_tool_enabled = search_tool_enabled,
+        base_exposure = ?exposure,
+        "[mcp-image-fix] append_mcp_tools start"
+    );
     let mut registered_tools = HashSet::new();
     let mut agent_plugin_bytes = 0usize;
     let mut pruned_shared_definitions = false;
@@ -230,10 +237,23 @@ fn append_mcp_tools(
         } else {
             ToolExposure::Hidden
         };
-        if registry.register_external_with_exposure(handler, tool_exposure) && fits_agent_budget {
+        let reg_ok = registry.register_external_with_exposure(handler, tool_exposure);
+        // [mcp-image-fix] 诊断：每个 MCP 工具的注册结果与暴露级别。
+        tracing::warn!(
+            tool = %tool_name,
+            exposure = ?tool_exposure,
+            fits_agent_budget = fits_agent_budget,
+            reg_ok = reg_ok,
+            "[mcp-image-fix] register mcp tool"
+        );
+        if reg_ok && fits_agent_budget {
             registered_tools.insert(tool_name);
         }
     }
+    tracing::warn!(
+        registered = registered_tools.len(),
+        "[mcp-image-fix] append_mcp_tools done"
+    );
     registered_tools
 }
 
